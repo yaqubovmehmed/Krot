@@ -8,7 +8,7 @@ A safe, manual Windows cache cleaner with a mole tray icon. No autostart, no sch
 
 ## Install
 
-1. Download `krot-v1.0.0.zip` from Releases.
+1. Download `krot-v1.0.1.zip` from Releases.
 2. Extract it anywhere.
 3. Double-click **Install.cmd**.
 
@@ -45,7 +45,7 @@ powershell -File krot.ps1 -Mode report                    # only measure
 powershell -File krot.ps1 -Mode quarantine -IncludeOrphans # clean
 powershell -File krot.ps1 -Restore                        # restore quarantined items
 powershell -File krot.ps1 -Purge                          # delete expired quarantine
-powershell -File krot.ps1 -SelfTest                       # 33 internal tests
+powershell -File krot.ps1 -SelfTest                       # 34 internal tests
 ```
 
 The Start menu has a **Krot Tray** shortcut: a background icon; double-click starts the cleanup.

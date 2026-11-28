@@ -17,7 +17,7 @@ From the repository root:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\verify.ps1
 ```
 
-This checks PowerShell syntax, SHA256 hashes, forbidden patterns, privacy, and runs the 33 internal tests. It never touches real user files.
+This checks PowerShell syntax, SHA256 hashes, forbidden patterns, privacy, and runs the 34 internal tests. It never touches real user files.
 
 To rebuild the release ZIP:
 

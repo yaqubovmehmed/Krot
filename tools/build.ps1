@@ -6,7 +6,7 @@
 $ErrorActionPreference = 'Stop'
 
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$version = '1.0.0'
+$version = '1.0.1'
 $dist = Join-Path $root 'dist'
 $zip = Join-Path $dist ('krot-v' + $version + '.zip')
 

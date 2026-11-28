@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.1
+
+- Fixed browser cache cleanup: Chrome/Edge `Service Worker\CacheStorage` and `ScriptCache` are no longer deleted. Deleting them could temporarily break websites, PWAs and browser extensions.
+- Added a regression test that rejects those paths in the browser-cache filter.
+- Updated internal test count to 34.
+
 ## v1.0.0
 
 - First public release of Krot.

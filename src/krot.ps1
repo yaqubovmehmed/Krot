@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Krot v1.0.0 - safe cache and ownerless-folder cleaner for Windows.
+    Krot v1.0.1 - safe cache and ownerless-folder cleaner for Windows.
 
 .DESCRIPTION
     Regenerable cache files are deleted directly. No quarantine copy is kept for them.
@@ -61,7 +61,7 @@ param(
 # Errors at known locations are caught explicitly.
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
-$ScriptVersion = '1.0.0'
+$ScriptVersion = '1.0.1'
 
 $Root          = $PSScriptRoot
 $ConfigPath    = Join-Path $Root 'config.json'
@@ -352,7 +352,7 @@ function Get-Categories {
                 (Join-Path $env:APPDATA 'Opera Software\Opera Stable')
             )
             MinAgeHours = $TempMinAgeHours; Filter = $null
-            PathMatch = '(?i)\\(Cache|Code Cache|GPUCache|DawnCache|ShaderCache|GrShaderCache|CacheStorage|ScriptCache)\\'
+            PathMatch = '(?i)\\(Cache|Code Cache|GPUCache|DawnCache|ShaderCache|GrShaderCache)\\'
             Note = 'Browser caches (pages reload)'
         }
         [pscustomobject]@{
@@ -1119,6 +1119,8 @@ if ($SelfTest) {
     $results['Protected .exe']    = (Test-ProtectedFile -Path 'C:\x\app.exe') -eq $true
     $results['Plain .tmp']           = (Test-ProtectedFile -Path 'C:\x\cache.tmp') -eq $false
     $results['Exclude works']     = (Test-Excluded -Path 'C:\Users\a\Temp\x' -Exclude @('C:\Users\a\Temp')) -eq $true
+    $browserCat = @(Get-Categories -TempMinAgeHours 1 -OtherMinAgeDays 7 | Where-Object { $_.Name -eq 'BrowserCache' })[0]
+    $results['Service worker cache protected'] = ($browserCat.PathMatch -notmatch 'CacheStorage|ScriptCache')
     $results['Bool: text false']     = (Get-BoolValue 'false' $true) -eq $false
     $results['Bool: text true']      = (Get-BoolValue 'true' $false) -eq $true
     $results['Clamp: negative']       = (Get-ClampedInt -5 1 365 30) -eq 1
