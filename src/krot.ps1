@@ -800,7 +800,7 @@ function Invoke-Scan {
     }
 }
 
-# -------------------------------------------------------------- karantin ---
+# ------------------------------------------------------------- quarantine ---
 function New-QuarantinePath {
     param([string]$OriginalPath, [string]$BaseDir)
     if ($OriginalPath -match '^([A-Za-z]):(.*)$') {
@@ -1111,7 +1111,7 @@ if ($SelfTest) {
     $results['Unlocked file'] = (Test-FileInUse -Path $tmpFile) -eq $false
     Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue
 
-    # etosi detection testlari
+    # Ownership detection tests
     $set = New-OwnerSet
     [void]$set.Add('githubdesktop')
     [void]$set.Add('notion')
@@ -1120,7 +1120,7 @@ if ($SelfTest) {
     $results['Orphan detected']     = (Test-OwnedFolder -Name 'zzz-old-app' -Index $set) -eq $false
     $results['Short name safe']    = (Test-OwnedFolder -Name 'ab' -Index $set) -eq $true
 
-    # o'rtonish ro'yxati
+    # Keep list
     $keepTmp = Join-Path $env:TEMP ('krot-st-keep-' + [guid]::NewGuid().ToString('N') + '.txt')
     Add-KeepEntry -Path 'C:\X\Keep' -KeepFile $keepTmp
     Add-KeepEntry -Path 'C:\X\Keep' -KeepFile $keepTmp
@@ -1129,7 +1129,7 @@ if ($SelfTest) {
     $results['Keep check']            = (Test-Kept -Path 'C:\X\Keep\sub\file.tmp' -Keep $keepList) -eq $true
     Remove-Item -LiteralPath $keepTmp -Force -ErrorAction SilentlyContinue
 
-    # ownerless folder: to'liq sikl (detection -> karantin -> restore)
+    # Ownerless folder: full cycle (detect -> quarantine -> restore)
     $box = Join-Path $env:TEMP ('krot-st-' + [guid]::NewGuid().ToString('N'))
     $oldDir = Join-Path $box 'zzz-old-app'
     New-Item -ItemType Directory -Path $oldDir -Force | Out-Null
@@ -1190,7 +1190,7 @@ if ($SelfTest) {
     if ($pass -eq $results.Count) { exit 0 } else { exit 1 }
 }
 
-# ---------------------------------------------------------------- asosiy ---
+# ------------------------------------------------------------------ main ---
 $runStart = Get-Date
 
 try {
@@ -1224,7 +1224,7 @@ try {
     $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     if (-not $isAdmin) { Write-Log "Not an administrator - system folders (Windows\Temp, DeliveryOptimization) are skipped." -Level WARN }
 
-    # ---- karantinni tozalash ------------------------------------------------
+    # ---- purge expired quarantine -------------------------------------------
     if ($Purge) {
         Write-Log ("Cleaning expired quarantine ({0} days)" -f $cfg.quarantineDays)
         $purged = Invoke-Purge -Days ([int]$cfg.quarantineDays)
@@ -1236,7 +1236,7 @@ try {
             Write-Log ("Total freed: {0}" -f (Format-Size -Bytes ([double]$sum)))
             $script:Status.totalBytes = [int64]$sum
         }
-        $script:Status.note = "karantin tozalandi: $($purged.Count) sessiya"
+        $script:Status.note = "quarantine cleaned: $($purged.Count) sessions"
         exit 0
     }
 
@@ -1357,7 +1357,7 @@ try {
         exit 0
     }
 
-    # ---- cache directly; ownerless: old deleted, recent karantinin -------------
+    # ---- cache directly; ownerless: old deleted, recent quarantined ----------
     $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
     $sessionDir = Join-Path $QuarantineDir $stamp
     if (Test-Path -LiteralPath $sessionDir) { $sessionDir = Join-Path $QuarantineDir ($stamp + '-' + $PID) }
