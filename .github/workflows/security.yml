@@ -1,0 +1,17 @@
+name: security
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Offline integrity and safety checks
+        shell: powershell
+        run: .\tools\verify.ps1 -RepositoryRoot .
+        env:
+          KROT_CI: '1'

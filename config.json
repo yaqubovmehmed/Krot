@@ -1,0 +1,14 @@
+{
+  "mode": "report",
+  "minFreeSpaceGB": 15,
+  "quarantineDays": 14,
+  "tempMinAgeHours": 1,
+  "otherMinAgeDays": 7,
+  "logRetentionDays": 30,
+  "orphanMinAgeDays": 30,
+  "orphanMinSizeMB": 10,
+  "orphanDeleteDays": 30,
+  "quarantineRoot": "",
+  "deleteCacheDirectly": true,
+  "exclude": []
+}

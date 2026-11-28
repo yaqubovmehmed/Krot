@@ -1,0 +1,19 @@
+# Runtime data
+logs/
+status.json
+keep.txt
+quarantine/
+config.local.json
+
+# Build output
+dist/
+*.zip
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Windows
+Thumbs.db
+desktop.ini
