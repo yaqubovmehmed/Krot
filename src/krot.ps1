@@ -602,10 +602,10 @@ function Test-OrphanFolder {
         }
     }
     if (Test-OwnedFolder -Name $name -Index $Index) {
-        return [pscustomobject]@{ Orphan = $false; Reason = 'owned bor'; Bytes = 0; Files = 0 }
+        return [pscustomobject]@{ Orphan = $false; Reason = 'owned'; Bytes = 0; Files = 0 }
     }
     # Age is based on the newest file inside, not the folder timestamp
-    # (folder andqti qulflantonin also ichiingi file newlanton bo'lishi can).
+    # The folder timestamp can be older than the newest file inside it.
     $size = Get-FolderSize -Path $path
     $last = $size.LastActivity
     if ($last -eq [datetime]::MinValue) { $last = $Folder.LastWriteTime }
@@ -662,7 +662,7 @@ function Invoke-OrphanScan {
                 'link'    { $stats.link++ }
                 'kept' { $stats.kept++ }
                 'cache'      { $stats.cache++ }
-                'owned bor' { $stats.owned++ }
+                'owned' { $stats.owned++ }
                 'recent'      { $stats.recent++ }
                 'inUse'   { $stats.inUse++ }
                 'small'    { $stats.small++ }
@@ -1150,8 +1150,12 @@ if ($SelfTest) {
 
     $results['Confidence level'] = ($scan1.Orphans[0].Confidence -eq 'high')
 
-    $cacheScan = Invoke-OrphanScan -Index $empty -Roots $roots -MinAgeDays 180 -MinSizeBytes 1 `
-        -CachePaths @((Join-Path $oldDir 'Cache'))
+    $cacheChild = Join-Path $oldDir 'Cache'
+    $cacheScan = Invoke-OrphanScan -Index $empty -Roots $roots -MinAgeDays 180 -MinSizeBytes 1 -CachePaths @($cacheChild)
+    if ($cacheScan.Orphans.Count -ne 0) {
+        Write-Host ('  DEBUG cache child: ' + $cacheChild) -ForegroundColor DarkGray
+        Write-Host ('  DEBUG orphans: ' + ((@($cacheScan.Orphans | ForEach-Object { $_.Path })) -join ' | ')) -ForegroundColor DarkGray
+    }
     $results['Cache folder not duplicated'] = ($cacheScan.Orphans.Count -eq 0)
 
     $sess = Join-Path $box '_quarantine'
