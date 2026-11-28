@@ -74,6 +74,37 @@ $LogFile       = Join-Path $LogDir ((Get-Date).ToString('yyyy-MM-dd') + '.log')
 
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
+# Paths can appear as 8.3 short names (for example C:\Users\RUNNER~1 on CI).
+# Normalize them before any prefix comparison so exclusions and cache checks stay correct.
+try {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class KrotLongPath {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetLongPathName(string shortPath, StringBuilder longPath, uint length);
+    public static string Convert(string path) {
+        if (string.IsNullOrEmpty(path)) return path;
+        var sb = new StringBuilder(1024);
+        uint n = GetLongPathName(path, sb, (uint)sb.Capacity);
+        if (n > sb.Capacity) { sb.Capacity = (int)n; n = GetLongPathName(path, sb, (uint)n); }
+        return n == 0 ? path : sb.ToString();
+    }
+}
+'@ -ErrorAction Stop
+} catch { }
+
+function Get-LongPath {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $Path }
+    try {
+        $full = [IO.Path]::GetFullPath($Path)
+        if ('KrotLongPath' -as [type]) { return [KrotLongPath]::Convert($full) }
+        return $full
+    } catch { return $Path }
+}
+
 foreach ($d in @($StateDir, $LogDir, $QuarantineDir)) {
     if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
 }
@@ -247,7 +278,7 @@ function Add-KeepEntry {
     if ([string]::IsNullOrWhiteSpace($Path)) { return }
     $list = Get-KeepList -KeepFile $KeepFile
     foreach ($k in $list) {
-        if ($k.Equals($Path, [StringComparison]::OrdinalIgnoreCase)) { return }
+        if ((Get-LongPath $k).Equals((Get-LongPath $Path), [StringComparison]::OrdinalIgnoreCase)) { return }
     }
     try { [IO.File]::AppendAllText($KeepFile, $Path + "`r`n", $Utf8NoBom) } catch { }
 }
@@ -255,9 +286,10 @@ function Add-KeepEntry {
 function Test-Kept {
     param([string]$Path, [string[]]$Keep)
     if (-not $Keep) { return $false }
+    $longPath = Get-LongPath $Path
     foreach ($k in $Keep) {
         if ([string]::IsNullOrWhiteSpace($k)) { continue }
-        if ($Path.StartsWith($k, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+        if ($longPath.StartsWith((Get-LongPath $k), [StringComparison]::OrdinalIgnoreCase)) { return $true }
     }
     return $false
 }
@@ -374,9 +406,10 @@ function Test-ProtectedFile {
 function Test-Excluded {
     param([string]$Path, [string[]]$Exclude)
     if (-not $Exclude) { return $false }
+    $longPath = Get-LongPath $Path
     foreach ($e in $Exclude) {
         if ([string]::IsNullOrWhiteSpace($e)) { continue }
-        if ($Path.StartsWith($e, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+        if ($longPath.StartsWith((Get-LongPath $e), [StringComparison]::OrdinalIgnoreCase)) { return $true }
     }
     return $false
 }
@@ -562,14 +595,14 @@ function Get-FolderSize {
 function Test-ProcessUsing {
     param([string]$Path, [string[]]$ProcessPaths)
     if (-not $ProcessPaths) { return $false }
-    $prefix = $Path.TrimEnd('\') + '\'
+    $prefix = (Get-LongPath $Path).TrimEnd('\') + '\'
     foreach ($p in $ProcessPaths) {
-        if ($p.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+        if ((Get-LongPath $p).StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return $true }
     }
     return $false
 }
 
-# Bitta folder for decision. Qaytaradi: Orphan, Reason, Bytes, Files
+# Decide on one folder. Returns: Orphan, Reason, Bytes, Files
 function Test-OrphanFolder {
     param(
         [Parameter(Mandatory)]$Folder,
@@ -594,10 +627,12 @@ function Test-OrphanFolder {
         return [pscustomobject]@{ Orphan = $false; Reason = 'kept'; Bytes = 0; Files = 0 }
     }
     # Cache category already covers this folder - we do not duplicate
+    $longPath = Get-LongPath $path
     foreach ($c in $CachePaths) {
         if ([string]::IsNullOrWhiteSpace($c)) { continue }
-        if ($c.StartsWith($path, [StringComparison]::OrdinalIgnoreCase) -or
-            $path.StartsWith($c, [StringComparison]::OrdinalIgnoreCase)) {
+        $longCache = Get-LongPath $c
+        if ($longCache.StartsWith($longPath, [StringComparison]::OrdinalIgnoreCase) -or
+            $longPath.StartsWith($longCache, [StringComparison]::OrdinalIgnoreCase)) {
             return [pscustomobject]@{ Orphan = $false; Reason = 'cache'; Bytes = 0; Files = 0 }
         }
     }
@@ -1151,6 +1186,7 @@ if ($SelfTest) {
     $results['Confidence level'] = ($scan1.Orphans[0].Confidence -eq 'high')
 
     $cacheChild = Join-Path $oldDir 'Cache'
+    New-Item -ItemType Directory -Path $cacheChild -Force | Out-Null
     $cacheScan = Invoke-OrphanScan -Index $empty -Roots $roots -MinAgeDays 180 -MinSizeBytes 1 -CachePaths @($cacheChild)
     if ($cacheScan.Orphans.Count -ne 0) {
         Write-Host ('  DEBUG cache child: ' + $cacheChild) -ForegroundColor DarkGray
