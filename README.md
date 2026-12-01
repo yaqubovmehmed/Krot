@@ -8,7 +8,7 @@ A safe, manual Windows cache cleaner with a mole tray icon. No autostart, no sch
 
 ## Install
 
-1. Download `krot-v1.0.2.zip` from Releases.
+1. Download `krot-v1.0.3.zip` from Releases.
 2. Extract it anywhere.
 3. Double-click **Install.cmd**.
 

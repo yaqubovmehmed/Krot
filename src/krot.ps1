@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Krot v1.0.2 - safe cache and ownerless-folder cleaner for Windows.
+    Krot v1.0.3 - safe cache and ownerless-folder cleaner for Windows.
 
 .DESCRIPTION
     Regenerable cache files are deleted directly. No quarantine copy is kept for them.
@@ -61,7 +61,7 @@ param(
 # Errors at known locations are caught explicitly.
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
-$ScriptVersion = '1.0.2'
+$ScriptVersion = '1.0.3'
 
 $Root          = $PSScriptRoot
 $ConfigPath    = Join-Path $Root 'config.json'
@@ -925,7 +925,7 @@ function Invoke-Scan {
         })
 
         foreach ($f in $selected) {
-            [void]$all.Add([pscustomobject]@{ Category = $cat.Name; File = $f })
+            [void]$all.Add([pscustomobject]@{ Category = $cat.Name; File = $f; Guard = $cat.Guard })
         }
     }
 
@@ -986,6 +986,7 @@ function Invoke-Quarantine {
     $skipped   = 0
     $warnShown = 0
     $bytes     = [int64]0
+    $running   = @(Get-RunningProcessNames)
 
     $manifest = $null
     $sb = $null
@@ -1005,6 +1006,8 @@ function Invoke-Quarantine {
         $f = $item.File
         try {
             if (-not (Test-Path -LiteralPath $f.FullName)) { continue }
+            # The app may have started after the scan; recheck the guard before deleting.
+            if (Test-CategoryGuard -Guard $item.Guard -ProcessNames $running) { $skipped++; continue }
             if (Test-FileInUse -Path $f.FullName) { $skipped++; continue }
 
             if ($DirectDelete) {

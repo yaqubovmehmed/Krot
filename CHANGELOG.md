@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.3
+
+- Fixed a race in the process guard: the guard is now rechecked immediately before deletion, not only at scan start. An app started during the scan can no longer lose its cache.
+- No change to the cache list or test count.
+
 ## v1.0.2
 
 - Expanded cache categories: VS Code (`Cache`, `CachedData`, `Code Cache`, `GPUCache`), Firefox/Thunderbird `cache2`, Edge WebView2, Discord/Slack/Teams, NVIDIA/AMD shader caches, Go/Cargo/Gradle caches, and `iconcache_*.db`.
