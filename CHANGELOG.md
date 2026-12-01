@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.2
+
+- Expanded cache categories: VS Code (`Cache`, `CachedData`, `Code Cache`, `GPUCache`), Firefox/Thunderbird `cache2`, Edge WebView2, Discord/Slack/Teams, NVIDIA/AMD shader caches, Go/Cargo/Gradle caches, and `iconcache_*.db`.
+- Added a process guard: a category is skipped completely while its app is running. This prevents a repeat of the browser service-worker issue, where files were removed during an active session.
+- Added three regression tests for the guard and the new categories. Internal test count is now 37.
+
 ## v1.0.1
 
 - Fixed browser cache cleanup: Chrome/Edge `Service Worker\CacheStorage` and `ScriptCache` are no longer deleted. Deleting them could temporarily break websites, PWAs and browser extensions.

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Krot v1.0.1 - safe cache and ownerless-folder cleaner for Windows.
+    Krot v1.0.2 - safe cache and ownerless-folder cleaner for Windows.
 
 .DESCRIPTION
     Regenerable cache files are deleted directly. No quarantine copy is kept for them.
@@ -61,7 +61,7 @@ param(
 # Errors at known locations are caught explicitly.
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
-$ScriptVersion = '1.0.1'
+$ScriptVersion = '1.0.2'
 
 $Root          = $PSScriptRoot
 $ConfigPath    = Join-Path $Root 'config.json'
@@ -372,6 +372,86 @@ function Get-Categories {
             MinAgeHours = $OtherMinAgeDays * 24; Filter = $null
             PathMatch = '(?i)\\(LocalCache\\(Temp|INetCache|CrashDumps|Microsoft\\Windows\\INetCache)|TempState)\\'
             Note = 'Store app temporary cache'
+        }
+        [pscustomobject]@{
+            Name = 'EditorCache'
+            Paths = @(
+                (Join-Path $env:APPDATA 'Code\Cache'),
+                (Join-Path $env:APPDATA 'Code\CachedData'),
+                (Join-Path $env:APPDATA 'Code\Code Cache'),
+                (Join-Path $env:APPDATA 'Code\GPUCache')
+            )
+            MinAgeHours = $OtherMinAgeDays * 24; Filter = $null; PathMatch = $null
+            Guard = @('Code')
+            Note = 'VS Code regenerable caches'
+        }
+        [pscustomobject]@{
+            Name = 'FirefoxCache'
+            Paths = @(
+                (Join-Path $env:APPDATA 'Mozilla\Firefox\Profiles'),
+                (Join-Path $local 'Mozilla\Firefox\Profiles')
+            )
+            MinAgeHours = $TempMinAgeHours; Filter = $null
+            PathMatch = '(?i)\\cache2\\'
+            Guard = @('firefox')
+            Note = 'Firefox web cache'
+        }
+        [pscustomobject]@{
+            Name = 'ThunderbirdCache'
+            Paths = @((Join-Path $env:APPDATA 'Thunderbird\Profiles'))
+            MinAgeHours = $TempMinAgeHours; Filter = $null
+            PathMatch = '(?i)\\cache2\\'
+            Guard = @('thunderbird')
+            Note = 'Thunderbird mail cache'
+        }
+        [pscustomobject]@{
+            Name = 'WebViewCache'
+            Paths = @((Join-Path $local 'Microsoft\EdgeWebView\Application'))
+            MinAgeHours = $TempMinAgeHours; Filter = $null
+            PathMatch = '(?i)\\(Cache|Code Cache|GPUCache)\\'
+            Guard = @('msedgewebview2')
+            Note = 'Edge WebView2 regenerable caches'
+        }
+        [pscustomobject]@{
+            Name = 'ChatCache'
+            Paths = @(
+                (Join-Path $env:APPDATA 'discord'),
+                (Join-Path $env:APPDATA 'Slack'),
+                (Join-Path $env:APPDATA 'Microsoft\Teams'),
+                (Join-Path $local 'Microsoft\Teams')
+            )
+            MinAgeHours = $TempMinAgeHours; Filter = $null
+            PathMatch = '(?i)\\(Cache|Code Cache|GPUCache)\\'
+            Guard = @('Discord', 'slack', 'Teams', 'ms-teams')
+            Note = 'Chat app regenerable caches'
+        }
+        [pscustomobject]@{
+            Name = 'GpuCache'
+            Paths = @(
+                (Join-Path $local 'NVIDIA\DXCache'),
+                (Join-Path $local 'NVIDIA\GLCache'),
+                (Join-Path $local 'AMD\DxCache'),
+                (Join-Path $local 'AMD\GLCache')
+            )
+            MinAgeHours = $OtherMinAgeDays * 24; Filter = $null; PathMatch = $null
+            Note = 'GPU shader caches (regenerated on demand)'
+        }
+        [pscustomobject]@{
+            Name = 'DevExtraCache'
+            Paths = @(
+                (Join-Path $local 'go-build'),
+                (Join-Path $env:USERPROFILE '.cargo\registry\cache'),
+                (Join-Path $env:USERPROFILE '.gradle\caches')
+            )
+            MinAgeHours = $OtherMinAgeDays * 24; Filter = $null; PathMatch = $null
+            Note = 'Rebuildable language tool caches'
+        }
+        [pscustomobject]@{
+            Name = 'IconCache'
+            Paths = @((Join-Path $local 'Microsoft\Windows\Explorer'))
+            MinAgeHours = $TempMinAgeHours; Filter = 'iconcache_*.db'; PathMatch = $null
+            AllowProtected = $true
+            Note = 'Icon cache (Windows recreates it)'
         }
     )
 }
@@ -757,6 +837,23 @@ function Get-SafeFiles {
     }
 }
 
+# A category with a Guard is skipped completely while its app is running.
+# File locks alone are not enough: browsers and IDEs do not hold every cache
+# file open, but deleting those files during a session can still break things.
+function Get-RunningProcessNames {
+    return @(Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $_.ProcessName })
+}
+
+function Test-CategoryGuard {
+    param([string[]]$Guard, [string[]]$ProcessNames)
+    if (-not $Guard -or $Guard.Count -eq 0) { return $false }
+    foreach ($g in $Guard) {
+        if ([string]::IsNullOrWhiteSpace($g)) { continue }
+        if ($ProcessNames -contains $g) { return $true }
+    }
+    return $false
+}
+
 function Invoke-Scan {
     param(
         [Parameter(Mandatory)]$Categories,
@@ -768,8 +865,18 @@ function Invoke-Scan {
     $now     = Get-Date
     $results = New-Object System.Collections.ArrayList
     $all     = New-Object System.Collections.ArrayList
+    $running = @(Get-RunningProcessNames)
 
     foreach ($cat in $Categories) {
+        if (Test-CategoryGuard -Guard $cat.Guard -ProcessNames $running) {
+            Write-Log ('Category skipped (app running): ' + $cat.Name)
+            [void]$results.Add([pscustomobject]@{
+                Toifa = $cat.Name; Izoh = $cat.Note + ' (app running)'; Fayllar = 0
+                Hajm = '0 B'; Band = 0; Yosh = 0; Himoyalangan = 0; Saqlangan = 0
+                Chetlangan = 0; HajmBytes = 0
+            })
+            continue
+        }
         $selected  = New-Object System.Collections.ArrayList
         $young     = 0
         $busy      = 0
@@ -1119,8 +1226,16 @@ if ($SelfTest) {
     $results['Protected .exe']    = (Test-ProtectedFile -Path 'C:\x\app.exe') -eq $true
     $results['Plain .tmp']           = (Test-ProtectedFile -Path 'C:\x\cache.tmp') -eq $false
     $results['Exclude works']     = (Test-Excluded -Path 'C:\Users\a\Temp\x' -Exclude @('C:\Users\a\Temp')) -eq $true
-    $browserCat = @(Get-Categories -TempMinAgeHours 1 -OtherMinAgeDays 7 | Where-Object { $_.Name -eq 'BrowserCache' })[0]
+    $allCats = @(Get-Categories -TempMinAgeHours 1 -OtherMinAgeDays 7)
+    $browserCat = @($allCats | Where-Object { $_.Name -eq 'BrowserCache' })[0]
     $results['Service worker cache protected'] = ($browserCat.PathMatch -notmatch 'CacheStorage|ScriptCache')
+    $guardOn  = Test-CategoryGuard -Guard @('fake-app') -ProcessNames @('explorer', 'fake-app')
+    $guardOff = Test-CategoryGuard -Guard @('fake-app') -ProcessNames @('explorer')
+    $results['Guard blocks running app'] = ($guardOn -eq $true -and $guardOff -eq $false)
+    $editorCat = @($allCats | Where-Object { $_.Name -eq 'EditorCache' })[0]
+    $results['Editor cache registered'] = ($editorCat.Paths.Count -eq 4 -and $editorCat.Guard -contains 'Code')
+    $webCat = @($allCats | Where-Object { $_.Name -eq 'WebViewCache' })[0]
+    $results['WebView guard and paths safe'] = ($webCat.Guard -contains 'msedgewebview2' -and $webCat.PathMatch -notmatch 'CacheStorage|ScriptCache')
     $results['Bool: text false']     = (Get-BoolValue 'false' $true) -eq $false
     $results['Bool: text true']      = (Get-BoolValue 'true' $false) -eq $true
     $results['Clamp: negative']       = (Get-ClampedInt -5 1 365 30) -eq 1

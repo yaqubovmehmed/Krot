@@ -85,7 +85,7 @@ Write-Host 'Privacy check: OK'
 $engine = Join-Path $root 'src\krot.ps1'
 if (Test-Path -LiteralPath $engine) {
     $output = & $engine -SelfTest *>&1 | Out-String
-    if ($output -notmatch 'Result: 34/34') { Write-Host $output; $fails.Add('Self-test did not report 34/34') }
+    if ($output -notmatch 'Result: 37/37') { Write-Host $output; $fails.Add('Self-test did not report 37/37') }
     Write-Host ('Self-test: ' + ($output.Trim().Split("`n")[-1]).Trim())
 }
 
